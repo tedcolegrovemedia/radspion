@@ -4308,23 +4308,27 @@ body.has-codename-modal {
  * as a 5% / 17% frame; built in CSS so the shape follows the selected tab. */
 .activity-feeds {
   margin-top: 96px;
-  --tab-w: 309px;
+  /* Roomier than Figma's 309x37 tabs, whose 24px caps filled them edge to edge. */
+  --tab-w: 337px;
+  --tab-gap: 24px;
   --gap-x: 0px; /* where the selected tab opens into the panel */
 }
 
 .activity-feeds[data-tab="completions"] {
-  --gap-x: 327px; /* second tab starts at x=501 */
+  --gap-x: calc(var(--tab-w) + var(--tab-gap)); /* second tab's left edge */
 }
 
 .activity-tabs {
   display: flex;
-  gap: 18px;
+  gap: var(--tab-gap);
 }
 
 .activity-tab {
+  display: flex;
+  align-items: center;
   width: var(--tab-w);
-  height: 37px;
-  padding: 8px 10px 0;
+  height: 52px;
+  padding: 0 24px;
   border: 1px solid var(--color-panel-stroke);
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   background-color: var(--color-panel-fill);
