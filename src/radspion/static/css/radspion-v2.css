@@ -1746,15 +1746,30 @@ body.page-landing {
 
 /* 337x501 field (13:349). Figma rounds only the left corners here, carried over
  * from the header's clearance input where the field butts against its button;
- * this one stands alone, so it takes the full 2px radius. */
-.recover__input {
-  display: block;
+ * this one stands alone, so it takes the full 2px radius. The box holds the
+ * text area (431px) over the 70px upload band (104:236). */
+.recover__field {
+  display: flex;
+  flex-direction: column;
   width: 337px;
-  height: 501px;
-  padding: 10px 12px;
+  overflow: hidden;
   background-color: var(--color-panel-fill);
   border: 1px solid var(--color-panel-stroke);
   border-radius: var(--radius-sm);
+}
+
+.recover__field:focus-within {
+  border-color: var(--color-gold-dim);
+}
+
+.recover__input {
+  display: block;
+  width: 100%;
+  height: 429px; /* 501 field - 70 band - 2px border */
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--size-reg);
@@ -1762,9 +1777,99 @@ body.page-landing {
   resize: vertical;
 }
 
-/* 107.8x30 gold button (13:350) 20px below the field. */
+.recover__input:focus {
+  outline: none;
+}
+
+/* "upload file" band (104:242): 70px, #1b180d, bottom corners rounded by the
+ * field's clip. Figma draws no swatch for this fill, so it stays literal. */
+.recover__upload {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 70px;
+  background-color: #1b180d;
+}
+
+/* 150x30 "btn" (104:241): Sub fill, Tertiary 12px caps, centred in the band. */
+.recover__upload-btn {
+  width: 150px;
+  height: 30px;
+  background-color: var(--color-sub);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-gold-dim);
+  font-family: inherit;
+  font-size: var(--size-micro);
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.recover__upload-btn:hover,
+.recover__upload-btn:focus-visible {
+  color: var(--color-gold);
+}
+
+.recover__upload-btn:focus-visible {
+  outline: 1px solid var(--color-gold-dim);
+  outline-offset: 2px;
+}
+
+/* Attached file under the field ("name · size  Remove"). Hidden when nothing
+ * is attached so the submit button keeps its designed 30px gap. */
+.recover__upload-status {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: var(--size-micro);
+  line-height: 1.3;
+}
+
+.recover__upload-status[hidden] {
+  display: none;
+}
+
+.recover__upload-name {
+  min-width: 0;
+  color: var(--color-gold-light);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.recover__upload-remove {
+  flex-shrink: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-gold-dim);
+  font-family: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.recover__upload-remove:hover,
+.recover__upload-remove:focus-visible {
+  color: var(--color-gold);
+}
+
+/* A refused file: the message stays, there is nothing to remove. */
+.recover__upload-status--error .recover__upload-name {
+  color: var(--color-gold);
+}
+
+.recover__upload-status--error .recover__upload-remove {
+  display: none;
+}
+
+/* 107.8x30 gold button (13:350) 30px below the field. */
 .recover__submit {
-  margin-top: 20px; /* field ends 952 -> button 972 */
+  margin-top: 30px; /* field ends 952 -> button 982 */
   width: 107.8px;
   height: 30px;
   background-color: var(--color-gold);
@@ -3018,9 +3123,12 @@ button.intel__link:focus-visible {
     line-height: 1.1;
   }
 
-  .recover__input {
+  .recover__field {
     width: 100%;
-    height: 300px;
+  }
+
+  .recover__input {
+    height: 230px; /* + 70px band = the 300px narrow field */
   }
 }
 
@@ -3265,8 +3373,11 @@ body.has-mission-modal {
   align-self: start;
 }
 
-.mission-modal .recover__input {
+.mission-modal .recover__field {
   width: 100%;
+}
+
+.mission-modal .recover__input {
   height: 160px;
   min-height: 96px;
   resize: vertical;

@@ -6,6 +6,11 @@
  *   request: () => fetch(...).then(r => r.json()),
  *   renderOutcome: (data, outcomeEl) => { ... },
  * });
+ *
+ * Field-data file uploads add `upload: { name, run(onProgress) -> Promise,
+ * failure }`. The modal first shows an "Uploading" bar driven by `run`'s
+ * progress (0-100), then "Processing" steps while `request(uploadResult)`
+ * runs, then the outcome. If `run` rejects, `failure` is shown as the outcome.
  */
 (function (global) {
   "use strict";
@@ -38,6 +43,19 @@
   };
 
   const STEP_WIDTHS = [22, 48, 72, 90];
+
+  /** Hold the upload bar at least this long so a small file doesn't flash. */
+  const UPLOAD_MIN_MS = 900;
+
+  /** "Processing" the uploaded file, in place of the plain data steps. */
+  function buildUploadSteps() {
+    return [
+      { text: "Verifying file integrity…", width: STEP_WIDTHS[0] },
+      { text: "Decrypting contents…", width: STEP_WIDTHS[1] },
+      { text: "Extracting field data…", width: STEP_WIDTHS[2] },
+      { text: "Checking agency records…", width: STEP_WIDTHS[3] },
+    ];
+  }
 
   /** Forms that submit clearance / data behind the modal. */
   const SUBMIT_FORM_SELECTOR =
@@ -213,10 +231,17 @@
     })();
   };
 
-  TransmissionModal.prototype.runProgress = function (presetKey) {
+  TransmissionModal.prototype.runProgress = function (presetKey, options) {
+    options = options || {};
     const self = this;
     const preset = this._applyPreset(presetKey);
-    const steps = buildSteps(preset.dataLabel);
+    const steps = options.steps || buildSteps(preset.dataLabel);
+    if (options.title) {
+      this.heading.textContent = options.title;
+    }
+    if (options.introText) {
+      this.stepEl.textContent = options.introText;
+    }
 
     return new Promise(function (resolve) {
       if (!self._requireElements()) {
@@ -230,7 +255,7 @@
       }
 
       (async function () {
-        if (presetKey === PRESET.COMPLETION_DATA) {
+        if (presetKey === PRESET.COMPLETION_DATA && !options.skipPrep) {
           await self._runDataPrepPhase();
         }
 
@@ -239,6 +264,60 @@
         resolve();
       })();
     });
+  };
+
+  /**
+   * Upload phase: the bar follows `upload.run`'s progress, ramped over
+   * UPLOAD_MIN_MS (never ahead of the real figure) so it reads as an upload.
+   * Resolves with run's result; rejects if run does.
+   */
+  TransmissionModal.prototype._runUpload = function (upload, reduced) {
+    const self = this;
+    const name = upload.name || "file";
+    this.heading.textContent = "Uploading field data";
+    this.barEl.style.transition = "none";
+
+    let real = 0;
+    let shown = -1;
+    const started = global.performance.now();
+
+    function update() {
+      const ramp = reduced ? 1 : (global.performance.now() - started) / UPLOAD_MIN_MS;
+      const percent = Math.min(real, Math.floor(Math.min(1, ramp) * 100));
+      if (percent !== shown) {
+        shown = percent;
+        self.stepEl.textContent = "Uploading " + name + "… " + percent + "%";
+        self.barEl.style.width = percent + "%";
+      }
+    }
+
+    update();
+    const ticker = global.setInterval(update, 30);
+
+    return Promise.resolve()
+      .then(function () {
+        return upload.run(function (percent) {
+          real = Math.max(real, Math.min(100, percent));
+        });
+      })
+      .then(async function (result) {
+        real = 100;
+        while (shown < 100) {
+          await delay(30);
+        }
+        global.clearInterval(ticker);
+        await delay(reduced ? 0 : jitter(TIMING.tailMs));
+        // Reset for the processing bar.
+        self.barEl.style.width = "0%";
+        await delay(30);
+        self.barEl.style.transition = "";
+        return result;
+      })
+      .catch(function (error) {
+        global.clearInterval(ticker);
+        self.barEl.style.transition = "";
+        throw error;
+      });
   };
 
   /**
@@ -259,19 +338,47 @@
     }
 
     const preset = this._applyPreset(presetKey);
-    this.open(preset.introText);
+    const upload = options.upload;
+    this.open(upload ? "Uploading " + (upload.name || "file") + "… 0%" : preset.introText);
 
+    const self = this;
     const reduced = prefersReducedMotion();
-    const requestPromise = Promise.resolve().then(requestFn);
-    const progressPromise = reduced
-      ? Promise.resolve()
-      : this.runProgress(presetKey);
 
-    return Promise.all([requestPromise, progressPromise]).then(function (results) {
-      const result = results[0];
-      this._showOutcome(renderOutcome, result);
+    function sendAndProcess(uploadResult) {
+      if (upload) {
+        // Label the phase even when reduced motion skips its animation.
+        self.heading.textContent = "Processing field data";
+        self.stepEl.textContent = "Processing " + (upload.name || "file") + "…";
+      }
+      const requestPromise = Promise.resolve(uploadResult).then(requestFn);
+      const progressPromise = reduced
+        ? Promise.resolve()
+        : self.runProgress(
+            presetKey,
+            upload
+              ? {
+                steps: buildUploadSteps(),
+                title: "Processing field data",
+                introText: "Processing " + (upload.name || "file") + "…",
+                skipPrep: true,
+              }
+              : undefined,
+          );
+      return Promise.all([requestPromise, progressPromise]).then(function (results) {
+        return results[0];
+      });
+    }
+
+    const resultPromise = upload
+      ? this._runUpload(upload, reduced).then(sendAndProcess, function () {
+          return upload.failure || { outcome: "invalid" };
+        })
+      : sendAndProcess(undefined);
+
+    return resultPromise.then(function (result) {
+      self._showOutcome(renderOutcome, result);
       return result;
-    }.bind(this));
+    });
   };
 
   let instance = null;

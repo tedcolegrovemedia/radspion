@@ -72,18 +72,33 @@
       </p>
       <form class="recover__form recovered-data-form recovered-data-form--multiline" action="#" method="post" data-mission-slug="{{ mission.slug }}">
         <label class="sr-only visually-hidden" for="recovered-data-input">Field data</label>
-        <textarea
-          class="recover__input recovered-data-form__input recovered-data-form__textarea text-mono"
-          id="recovered-data-input"
-          name="completion_data"
-          rows="8"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          wrap="off"
-          placeholder="Field data"
-        ></textarea>
+        {# Figma "clearence" (13:347): one 337x501 box, the text area over a
+           70px "upload file" band (104:236). The button attaches a file; an
+           attached file is what Submit data sends (static/js/mission-detail-submit.js). #}
+        <div class="recover__field">
+          <textarea
+            class="recover__input recovered-data-form__input recovered-data-form__textarea text-mono"
+            id="recovered-data-input"
+            name="completion_data"
+            rows="8"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            wrap="off"
+            placeholder="Field data"
+          ></textarea>
+          <div class="recover__upload">
+            <input class="recover__upload-input" type="file" tabindex="-1" aria-hidden="true" hidden>
+            <button class="recover__upload-btn" type="button" aria-controls="recovered-data-input">Upload file</button>
+          </div>
+        </div>
+        {# The attached file. It uploads on Submit data, inside the
+           transmission modal (upload bar, then processing). #}
+        <div class="recover__upload-status" role="status" aria-live="polite" hidden>
+          <span class="recover__upload-name text-mono"></span>
+          <button class="recover__upload-remove" type="button">Remove</button>
+        </div>
         <button class="recover__submit recovered-data-form__submit" type="submit">Submit data</button>
       </form>
     {% else %}

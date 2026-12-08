@@ -132,6 +132,67 @@ Everything else in the existing suite passes against the v2 templates unchanged.
 
 ---
 
+## 2a. Recovered Data "Upload file" — front end done, file handling is yours
+
+> **For the backend devs:** the Upload file UI and its modal flow are built;
+> how files are handled server-side is **your call**. Nothing below is wired on
+> the server. The front end runs on a placeholder so it works end to end today.
+
+The active mission's Recovered Data field (page and dashboard overlay) has an
+**Upload file** band under the text area (Figma `104:236`).
+
+**Agent flow**
+
+1. **Upload file** opens a file picker. Choosing a file only **attaches** it:
+   a line under the field shows `name · size` with a **Remove** link, and the
+   button becomes **Replace file**. Files over 3 MB are refused on attach
+   (`UPLOAD_MAX_BYTES`).
+2. **Submit data** with a file attached opens the transmission modal, which:
+   - **Uploading field data**: a progress bar, "Uploading intel.txt… N%".
+   - **Processing field data**: the fake step sequence ("Verifying file
+     integrity…", "Decrypting contents…", "Extracting field data…", "Checking
+     agency records…"), running while the submit request is in flight.
+   - The usual outcome (Data Accepted / Verification Failed / Previously
+     Completed). A wrong answer keeps the file attached; a failed upload
+     detaches it and shows a failure outcome.
+3. With no file attached, Submit data behaves exactly as before (text area).
+
+**The placeholder you'll replace:** `uploadFile(file, onProgress)` in
+`static/js/mission-detail-submit.js`. Today it reads the file **in the browser**
+(`FileReader`, so the bar tracks the local read), converts `\r\n` / `\r` to `\n`,
+and resolves with the text, which the modal then submits as `completion_data`
+through the existing `POST /api/missions/<slug>/submit` JSON request (see
+[api.yaml](api.yaml)). The file input has **no `name`**; the file never reaches
+the server as a file.
+
+**Modal contract:** `RadspionTransmission.transmit({ ..., upload: { name,
+run(onProgress) -> Promise, failure }, request(uploadResult) })` in
+`static/js/transmission-modal.js`. `run` reports 0-100 progress and resolves
+with whatever `request` needs; the bar is ramped over ~0.9s so a fast upload
+doesn't flash. If `run` rejects, `failure` is shown as the outcome. Reduced
+motion skips the animations but keeps the phase labels.
+
+**Open questions for the devs** — decide, then swap `uploadFile` (and `request`):
+
+- Should the **file itself** reach the server (an audit copy, binary payloads,
+  answers the agent can't hand-edit), or is sending its text enough?
+- **Field data can be any kind of file** (the picker has no type filter; the
+  client caps size at 3 MB). The placeholder only works for text files: it
+  sends the file's text, so an image, PDF or archive arrives mangled and can't
+  match. Binary answers need the real upload, plus a way to compare them
+  (`missions.completion_data` is text today; e.g. store a hash, or a file per
+  mission).
+- If sent: field name and body (`multipart/form-data` via XHR, so
+  `upload.onprogress` can drive the bar), a server-side size limit
+  (`MAX_CONTENT_LENGTH`, at least 3 MB to match the client), and text-vs-file
+  precedence (the front end currently sends the file and ignores the text area
+  when a file is attached).
+- Should "Processing" reflect real server-side checks instead of fixed steps?
+- `docs/api.yaml` and the tests would need to cover whatever you choose;
+  `tests/acceptance/test_mission_upload_flows.py` covers the current UI.
+
+---
+
 ## 3. Verifying
 
 With section 1 applied, on a checkout with a test DB (`create_test_db --force`):
