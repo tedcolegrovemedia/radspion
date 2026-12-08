@@ -41,9 +41,11 @@
   box-shadow: none;
 }
 
+/* Debrief / folded brief: flush with the lockup and the panel title, like the
+ * active brief. (The V1 chevron-gutter indent no longer applies; the v2
+ * lockup sits at the panel's left edge.) */
 .markdown-v2 .mission-panel__collapse .mission-markdown.markdown-body {
-  padding: var(--space-lg);
-  padding-left: calc(var(--space-lg) + var(--brief-chevron-gutter, 1.75rem));
+  padding: 0;
 }
 
 .markdown-v2 .markdown-body p,
@@ -159,6 +161,18 @@
 
 /* Inline code stays mono but takes the gold frame tint. */
 .markdown-v2 .markdown-body code:not(pre code) {
+  background-color: var(--color-panel-fill, rgba(127, 111, 63, 0.05));
+  border: 1px solid var(--color-panel-stroke, rgba(127, 111, 63, 0.17));
+  border-radius: 2px;
+}
+
+/* Fenced blocks take the same Tertiary panel instead of GitHub dark's #151b23
+ * pre and Pygments' #202020 .highlight surfaces underneath it. */
+.markdown-v2 .markdown-body .highlight {
+  background-color: transparent;
+}
+
+.markdown-v2 .markdown-body pre {
   background-color: var(--color-panel-fill, rgba(127, 111, 63, 0.05));
   border: 1px solid var(--color-panel-stroke, rgba(127, 111, 63, 0.17));
   border-radius: 2px;
