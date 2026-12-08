@@ -245,6 +245,14 @@ body.page-landing {
   padding-top: 92px;
 }
 
+/* The panel stretches to the window bottom here, so the glow layer must too:
+ * at the fixed band height it ended in a hard edge above the footer on tall
+ * windows. The radial still fades out on its own past ~1193px. */
+.page-landing .body-panel::before {
+  inset: 0;
+  height: auto;
+}
+
 .body-panel::before {
   content: "";
   position: absolute;
